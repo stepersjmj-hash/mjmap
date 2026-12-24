@@ -57,7 +57,10 @@
 
 사전 준비:
 1. Python 3.10+ 설치 (PATH 등록)
-2. 같은 폴더에 `.env` 작성 — `.env.example` 복사 후 키 입력
+2. API 키 준비 — 둘 중 하나
+   - **`mjkey` 가 있는 PC**: 할 일 없음. `start-local.bat` 이 중앙 저장소(keys)에서 `.mjkey` 에 적힌 키만 넣어 실행합니다.
+     직접 실행할 때는 `mjkey run -- python proxy.py`, 좌표 변환은 `mjkey run -- python scripts/geocode_bluer.py`
+   - **그 밖의 PC·NAS**: 같은 폴더에 `.env` 작성 — `.env.example` 복사 후 키 입력
    ```
    OPINET_API_KEY=발급받은_오피넷_키
    GG_API_KEY=발급받은_경기데이터드림_키

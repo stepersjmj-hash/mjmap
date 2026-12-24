@@ -1,0 +1,6 @@
+# 이 프로젝트가 쓰는 API 키 이름 (값은 중앙 저장소 keys 에 암호화되어 있음)
+# 실행: mjkey run -- python proxy.py
+OPINET_API_KEY
+GG_API_KEY
+# 블루리본 좌표 변환(scripts/geocode_bluer.py) 전용
+KAKAO_REST_API_KEY

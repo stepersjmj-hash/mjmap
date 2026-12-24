@@ -26,7 +26,10 @@
 - **홈 화면·바로가기 아이콘 재생성**: `python scripts/make_icons.py` → `icons/icon-{180,192,512}.png`
   (Pillow 필요). 디자인은 스크립트 상단 BG/INK/좌표 상수. `index.html` head 와
   `manifest.webmanifest` 가 이 파일들을 참조
-- **로컬 실행**: `start-local.bat` (프록시 8080 + 정적 3000). `.env` 없으면 `/api/*` 는 500
+- **로컬 실행**: `start-local.bat` (프록시 8080 + 정적 3000). 키는 중앙 저장소 `keys` 에서
+  `mjkey run` 이 `.mjkey` 에 적힌 것만 넣는다 (이 PC 에는 `.env` 를 두지 않음 — 2026-12-24).
+  직접 실행은 `mjkey run -- python proxy.py`. mjkey 도 `.env` 도 없으면 `/api/*` 는 500.
+  NAS Docker 는 그대로 NAS 의 `.env` 를 쓴다
 
 ## 함정
 - 정적 JSON 은 브라우저 캐시 + JS 메모리 캐시(`_BLUER_CACHE` 등)가 있어 수정 후 하드 리프레시 필요
