@@ -15,7 +15,7 @@
 3. Container Manager 에서 프로젝트 빌드 & 실행
 4. DSM **Reverse Proxy** 설정 → `https://stepersjmj.synology.me/mjmap-proxy/*` → `http://localhost:8080/*`
 5. 방화벽에서 **프록시 포트(8080)** 는 내부용으로만 두고, 외부는 HTTPS(443)만 통과
-6. 동작 확인 후 `index.html` 의 `API_BASE` 를 NAS 주소로 교체
+6. 동작 확인 후 `js/common/config.js` 의 `PROXY_ROOT` 를 NAS 주소로 교체
 
 소요 시간: **대략 30분 ~ 1시간**
 
@@ -132,9 +132,9 @@ http://<NAS내부IP>:8080/health
 - 소스: `https://stepersjmj.synology.me:18443` (원하는 포트)
 - 대상: `http://localhost:8080`
 
-그 후 `index.html`:
+그 후 `js/common/config.js`:
 ```js
-const API_BASE = 'https://stepersjmj.synology.me:18443/proxy?url=https://openapi.gg.go.kr';
+const PROXY_ROOT = _isLocalDev ? 'http://localhost:8080' : 'https://stepersjmj.synology.me:18443';
 ```
 
 라우터(공유기)에서 **18443 포트 포워딩** 도 NAS 로 열어야 합니다.
@@ -173,49 +173,37 @@ https://stepersjmj.synology.me/mjmap-proxy/health
 
 → `OK - mjmap proxy is running...` 보이면 성공.
 
-### B. 경기도 API 테스트
+### B. 경기도 API 테스트 (서버 키 자동 주입)
 
 ```
-https://stepersjmj.synology.me/mjmap-proxy/proxy?url=https://openapi.gg.go.kr/RegionMnyFacltStus&KEY=<경기도키>&Type=json&pSize=5
+https://stepersjmj.synology.me/mjmap-proxy/api/gg/RegionMnyFacltStus?pIndex=1&pSize=5&SIGUN_NM=수원시
 ```
 
-JSON 응답이 나오면 OK.
+JSON 응답이 나오면 OK. 500 이면 `.env` 의 `GG_API_KEY` 가 비어 있는 것.
 
 ### C. Opinet (한국 IP 검증!)
 
 ```
-https://stepersjmj.synology.me/mjmap-proxy/proxy?url=https://www.opinet.co.kr/api/aroundAll.do&code=<Opinet키>&x=962975&y=1946421&radius=3000&sort=1&prodcd=B027&out=xml
+https://stepersjmj.synology.me/mjmap-proxy/api/gas/around?lat=37.2636&lng=127.0286&radius=3000&prodcd=B027
 ```
 
-XML 데이터가 나오면 **Render 에서 실패했던 Opinet 가 정상 동작**한다는 뜻입니다.
+주유소 목록 JSON 이 나오면 **Render 에서 실패했던 Opinet 가 정상 동작**한다는 뜻입니다. 502 면 해외 IP 차단 또는 키 문제.
 
 ---
 
-## 7단계 — index.html `API_BASE` 교체
+## 7단계 — 프론트의 프록시 주소 교체
 
-Render URL 로 되어 있는 줄을 NAS URL 로 교체합니다:
+프록시 주소는 `js/common/config.js` 의 `PROXY_ROOT` 한 곳에서 관리합니다. localhost 접속이면 로컬 프록시(8080), 그 외(GitHub Pages·NAS 미러)면 NAS 주소를 씁니다:
 
-**Before** (`index.html` L967):
 ```js
-const API_BASE = 'https://mjmap-proxy.onrender.com/proxy?url=https://openapi.gg.go.kr';
+const PROXY_ROOT = _isLocalDev
+  ? 'http://localhost:8080'
+  : 'https://stepersjmj.synology.me:18443';   // ← 여기를 본인 NAS 주소로
 ```
 
-**After**:
-```js
-const API_BASE = 'https://stepersjmj.synology.me/mjmap-proxy/proxy?url=https://openapi.gg.go.kr';
-```
+`/api/gg`, `/api/gas`, 레거시 `/proxy` 경로는 모두 이 값에서 파생되므로 다른 파일은 손댈 필요가 없습니다. 저장 후 `git push` → GitHub Pages 자동 반영.
 
-(포트 분리 대안 1 을 쓰면 `https://stepersjmj.synology.me:18443/proxy?url=...` 로)
-
-저장 후 `git push` → GitHub Pages 자동 반영.
-
-> 이 교체는 NAS 주소가 확정된 뒤 Claude 가 대신 해드릴 수 있습니다. 주소 알려주시면 한 줄만 수정하겠습니다.
-
----
-
-## (선택) 8단계 — Opinet 다시 활성화
-
-Kakao API 로 바꿨던 주유소 로딩 로직을 Opinet 로 복구해서 **가격까지** 표시할 수 있습니다. 이는 `index.html` 의 `loadGasData()` 함수를 되돌리는 작업인데, 한국 IP 가 확인되면 요청해 주세요. 현 시점엔 작동하는 Kakao 버전을 남겨뒀습니다.
+현재 운영 설정: 포트 분리(대안 1) 방식으로 `:18443` 사용, 정적 파일 NAS 미러는 `:28445`.
 
 ---
 

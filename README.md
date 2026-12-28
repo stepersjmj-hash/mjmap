@@ -1,6 +1,6 @@
 # 🗺️ 나만의 경기도 지도
 
-경기도 공공데이터(OpenAPI) + 블루리본 서베이 데이터로 **지역화폐 가맹점·주유소 가격·푸드트럭·지역 특화거리·블루리본 식당**을 한 지도에서 확인하는 개인 프로젝트입니다.
+경기도 공공데이터(OpenAPI)의 **지역화폐 가맹점·주유소 가격·푸드트럭·지역 특화거리**와, 전국 단위 정적 데이터인 **블루리본 식당·카페·대형카페**를 네이버 지도 한 화면에서 확인하는 개인 프로젝트입니다. (공공데이터는 경기도 한정, 블루리본·대형카페는 전국 포함)
 
 > 코드 공개는 학습·참고용입니다. 운영 인스턴스는 개인 환경(NAS·도메인·키)에 맞춰져 있어 fork 시 본인 환경에 맞게 환경변수와 도메인을 수정해야 합니다.
 
@@ -33,7 +33,7 @@
 ```
 [브라우저 — index.html + js/]
        │
-       ├─→ 정적 데이터  (블루리본): js/bluer/data.json (672개 식당, 좌표 포함)
+       ├─→ 정적 데이터  (블루리본): js/bluer/data.json (3,512건 전국, 좌표·상세 포함 — '식당'/'카페' 칩은 메뉴명으로 분리)
        │                (대형카페): js/cafe/large_cafes.json (4,604건, Kakao/Naver 통합 — 좌표 x/y, 썸네일 thumbnail, 외부링크 url)
        │
        └─→ CORS 프록시 — proxy.py
@@ -47,7 +47,8 @@
 - **API 키는 모두 서버 `.env` 에 저장.** 클라이언트엔 네이버 Maps clientId 만(난독화).
 - Opinet 은 **해외 IP 차단** → 한국 IP에서 프록시를 돌려야 정상 응답. NAS / 국내 클라우드 권장.
 - 좌표 변환은 `coordinates.py` (pyproj 불필요, Snyder TM 공식 + Helmert 7-parameter, round-trip 오차 0.005m).
-- 블루리본 데이터는 **정적 JSON** 으로 보유 — geocoding 스크립트(Kakao API)로 1회 생성 후 fetch.
+- 블루리본·대형카페 데이터는 **정적 JSON** 으로 보유 — 블루리본은 geocoding 스크립트(Kakao API)로 1회 생성 후 fetch. 로드 후 메모리 캐시.
+- 블루리본 카페 칩은 별도 데이터가 아니라 같은 `data.json` 을 `isBluerCafe()`(메뉴명 기준, `js/bluer/config.js`) 로 나눈 것.
 
 ---
 
@@ -239,11 +240,17 @@ mjmap/
 │   ├── street/                   # 특화거리
 │   │   ├── config.js             # ICONS.street, STREET_SERVICE_NAME
 │   │   └── api.js                # loadStreetData (sigun 무시)
-│   └── bluer/                    # 블루리본 (정적 JSON)
-│       ├── config.js             # ICONS.bluer (#6D8EA5), BLUER_DATA_URL
-│       ├── api.js                # loadBluerData — fetch + 메모리 캐시
-│       ├── data.json             # geocoded 식당 데이터 (geocode_bluer.py 가 생성)
-│       └── data_failed.json      # 매칭 실패 항목 (수동 보정용)
+│   ├── bluer/                    # 블루리본 식당·카페 (정적 JSON)
+│   │   ├── config.js             # ICONS.bluer / ICONS.bluer_cafe, BLUER_DATA_URL, isBluerCafe()
+│   │   ├── api.js                # loadBluerData — fetch + 메모리 캐시
+│   │   ├── detail.js             # 자세히보기 패널 (메뉴·주차·영업시간 등)
+│   │   ├── data.json             # geocoded 데이터 (geocode_bluer.py 가 생성, 3,512건)
+│   │   └── data_failed.json      # 매칭 실패 항목 (수동 보정용)
+│   └── cafe/                     # 대형카페 (정적 JSON)
+│       ├── config.js             # ICONS.large_cafe, LARGE_CAFE_DATA_URL
+│       ├── api.js                # loadLargeCafeData — alias 필드 주입 + 메모리 캐시
+│       ├── detail.js             # 자세히보기 패널
+│       └── large_cafes.json      # Kakao/Naver "대형카페" 검색 결과 (4,604건)
 ├── scripts/
 │   ├── geocode_bluer.py          # Kakao Local API 좌표 매칭 (1회성 배치)
 │   └── make_icons.py             # icons/*.png 생성기 (Pillow)
@@ -254,9 +261,9 @@ mjmap/
 ├── Dockerfile
 ├── docker-compose.yml
 ├── render.yaml                   # Render Blueprint
-├── DEPLOY.md                     # Render 배포 가이드
+├── DEPLOY.md                     # Render 배포 가이드 (레거시 — 현재 운영은 NAS)
 ├── SYNOLOGY_SETUP.md             # NAS 배포 가이드
-├── CLAUDE.md                     # AI 협업 규칙
+├── CLAUDE.md                     # 작업 규칙 + 반복 작업 절차 (AI 협업용)
 └── README.md                     # 이 문서
 ```
 
@@ -264,7 +271,7 @@ mjmap/
 
 ## 새 카테고리 추가 가이드
 
-기존 5개 카테고리(money/gas/truck/street/bluer)는 모두 동일 패턴입니다. 새 데이터(예: "도서관")를 추가하려면:
+기존 7개 카테고리(money/gas/truck/street/bluer/bluer_cafe/large_cafe)는 모두 동일 패턴입니다. 새 데이터(예: "도서관")를 추가하려면:
 
 1. `js/library/` 폴더 생성
 2. `library/config.js` — `ICONS.library = {color, label, svg}` 와 `LIBRARY_SERVICE_NAME` 정의
@@ -277,6 +284,8 @@ mjmap/
 8. `css/styles.css` — `--library` 색 변수 + `.chip[data-cat="library"]`, `.badge.library` 규칙
 
 특수 렌더링 로직(주유소 랭크·블루리본 리본 등)이 필요하면 `<feature>/markers.js` 를 추가하거나 `common/markers.js::makeMarkerIcon` 안에서 카테고리 분기.
+
+같은 데이터를 두 칩으로 나누는 경우(블루리본 식당/카페처럼)는 로더를 새로 만들지 않고 `loadAndRenderCategory` 의 dispatch 에서 같은 로더를 호출한 뒤 필터 함수로 나눕니다. 상세 패널이 필요하면 `<feature>/detail.js` 를 추가하고 `index.html` 에 script 태그를 하나 더 넣습니다.
 
 ---
 
