@@ -116,32 +116,89 @@ function initMap() {
     });
   }
 
-  // 자동으로 사용자 위치 시도
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      pos => {
-        STATE.centerPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        STATE.map.setCenter(new naver.maps.LatLng(STATE.centerPos.lat, STATE.centerPos.lng));
-        addMyLocationMarker();
-        if (STATE.autoSigun) {
-          detectSigunFromLocation(STATE.centerPos.lat, STATE.centerPos.lng).catch(() => {});
-        }
-        renderFavorites();
-        initActiveCategories();
-      },
-      err => { console.warn('위치 정보 사용 불가:', err); renderFavorites(); initActiveCategories(); },
-      { timeout: 5000 }
-    );
-  } else {
-    renderFavorites();
-    initActiveCategories();
+  // 사용자가 지도를 직접 만지면, 늦게 도착한 자동 위치로 화면을 옮기지 않음
+  const mapEl = document.getElementById('map');
+  ['pointerdown', 'wheel'].forEach(type =>
+    mapEl.addEventListener(type, () => { _MAP_TOUCHED = true; }, { capture: true, passive: true }));
+
+  startWithMyLocation();
+}
+
+// ============================================================
+// 현재 위치
+//   Mac·PC 는 Wi-Fi 로 위치를 계산해 첫 응답이 10초를 넘거나 일시 실패(code 2·3)하기도 함
+//   → 넉넉히 기다리고 자동 재시도. 권한 거부(code 1)는 재시도하지 않음
+//   enableHighAccuracy: macOS Chrome 에서 일반 요청은 새 위치를 계속 기다리다 시간 초과되고,
+//   고정밀 요청은 마지막으로 알던 위치를 바로 돌려줌 (2027-01-02 확인)
+// ============================================================
+const LOCATION_TIMEOUT_MS  = 15000;  // 시도 1회당 대기
+const LOCATION_TRIES       = 3;
+const LOCATION_RETRY_MS    = 1000;   // 재시도 간격
+const LOCATION_MAX_AGE_MS  = 60000;  // 1분 이내에 잡힌 위치는 재사용
+const LOCATION_FALLBACK_MS = 5000;   // 첫 화면: 이 시간이 지나면 기본 위치로 먼저 표시
+let _MAP_TOUCHED = false;
+let _LOCATING = false;
+
+async function requestMyLocation(onRetry) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const pos = await new Promise((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject,
+          { enableHighAccuracy: true, timeout: LOCATION_TIMEOUT_MS, maximumAge: LOCATION_MAX_AGE_MS }));
+      return { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    } catch (err) {
+      console.warn(`[위치] ${attempt}/${LOCATION_TRIES}회 실패 (code ${err.code}): ${err.message}`);
+      if (err.code === 1 || attempt >= LOCATION_TRIES) throw err;
+      if (onRetry) onRetry();
+      await new Promise(r => setTimeout(r, LOCATION_RETRY_MS));
+    }
   }
 }
 
-function addMyLocationMarker() {
+// 첫 화면: 위치가 빨리 잡히면 그곳에서, 늦으면 기본 위치로 먼저 보여주고 잡히는 대로 이동
+async function startWithMyLocation() {
+  let initialLoad = null;
+  const loadOnce = () => {
+    if (!initialLoad) {
+      renderFavorites();
+      initialLoad = initActiveCategories();
+    }
+    return initialLoad;
+  };
+  if (!navigator.geolocation) { loadOnce(); return; }
+
+  const fallback = setTimeout(loadOnce, LOCATION_FALLBACK_MS);
+  let here;
+  try {
+    here = await requestMyLocation();
+  } catch (err) {
+    clearTimeout(fallback);
+    loadOnce();
+    return;
+  }
+  clearTimeout(fallback);
+  addMyLocationMarker(here);
+
+  if (!initialLoad) {
+    if (!_MAP_TOUCHED) {
+      STATE.centerPos = here;
+      STATE.map.setCenter(new naver.maps.LatLng(here.lat, here.lng));
+      if (STATE.autoSigun) detectSigunFromLocation(here.lat, here.lng).catch(() => {});
+    }
+    loadOnce();
+    return;
+  }
+  // 이미 기본 위치로 표시한 뒤 — 사용자가 지도를 만지지 않았을 때만 이동
+  await initialLoad;
+  if (_MAP_TOUCHED) return;
+  STATE.map.setCenter(new naver.maps.LatLng(here.lat, here.lng));
+  reloadCurrentArea();
+}
+
+function addMyLocationMarker(here) {
   if (STATE.myLocationMarker) STATE.myLocationMarker.setMap(null);
   STATE.myLocationMarker = new naver.maps.Marker({
-    position: new naver.maps.LatLng(STATE.centerPos.lat, STATE.centerPos.lng),
+    position: new naver.maps.LatLng(here.lat, here.lng),
     map: STATE.map,
     icon: {
       content: `<div style="width:16px;height:16px;background:#1A1713;border:3px solid #FFFDF8;border-radius:50%;box-shadow:0 0 0 8px rgba(183,110,74,0.22), 0 2px 6px rgba(26,23,19,0.3);"></div>`,
@@ -151,31 +208,34 @@ function addMyLocationMarker() {
   });
 }
 
-function goToMyLocation() {
+async function goToMyLocation() {
   if (!navigator.geolocation) {
     showToast('위치 정보를 사용할 수 없습니다.');
     return;
   }
+  if (_LOCATING) { showToast('위치를 가져오는 중...'); return; }
+  _LOCATING = true;
+  _MAP_TOUCHED = true;  // 첫 화면의 자동 이동과 겹치지 않게
   showToast('위치를 가져오는 중...');
-  navigator.geolocation.getCurrentPosition(
-    pos => {
-      STATE.centerPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-      STATE.map.setCenter(new naver.maps.LatLng(STATE.centerPos.lat, STATE.centerPos.lng));
-      STATE.map.setZoom(15);
-      addMyLocationMarker();
-      if (STATE.autoSigun !== false) {
-        detectSigunFromLocation(STATE.centerPos.lat, STATE.centerPos.lng)
-          .then(() => reloadCurrentArea())
-          .catch(() => reloadCurrentArea());
-      } else {
-        reloadCurrentArea();
-      }
-    },
-    err => {
-      showToast('위치 정보를 가져올 수 없습니다.');
-      console.error(err);
-    }
-  );
+  let here;
+  try {
+    here = await requestMyLocation(() => showToast('위치를 다시 찾는 중...'));
+  } catch (err) {
+    showToast(err.code === 1
+      ? '위치 권한이 꺼져 있습니다. 브라우저와 기기 설정에서 허용해 주세요.'
+      : '위치를 찾지 못했습니다. Wi-Fi를 켜고 잠시 후 다시 눌러 주세요.');
+    return;
+  } finally {
+    _LOCATING = false;
+  }
+  STATE.centerPos = here;
+  STATE.map.setCenter(new naver.maps.LatLng(here.lat, here.lng));
+  STATE.map.setZoom(15);
+  addMyLocationMarker(here);
+  if (STATE.autoSigun !== false) {
+    await detectSigunFromLocation(here.lat, here.lng).catch(() => {});
+  }
+  reloadCurrentArea();
 }
 
 // ============================================================
