@@ -230,7 +230,7 @@ sudo git pull                           # (git clone 으로 받았을 때)
 sudo docker compose up -d --build       # 이미지 재빌드 + 재시작
 ```
 
-GUI: Container Manager → 프로젝트 → mjmap-proxy → **다시 빌드**
+GUI: 바뀐 파일을 `docker/mjmap-proxy` 에 복사 → Container Manager → 프로젝트 → mjmap-proxy → **중지** → 작업 → **빌드**
 
 ---
 

@@ -14,6 +14,8 @@ services:
   proxy:
     build: .
     image: mjmap-proxy:latest
+    # Container Manager 의 "빌드"가 기존 이미지를 재사용하지 않고 항상 새로 빌드하게 함
+    pull_policy: build
     container_name: mjmap-proxy
     restart: unless-stopped
 

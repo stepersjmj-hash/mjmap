@@ -16,8 +16,10 @@
 
 ## 배포
 - 프론트: `main` 푸시 → GitHub Pages 자동 반영 (https://stepersjmj-hash.github.io/mjmap/)
-- 프록시: 시놀로지 NAS Docker (`SYNOLOGY_SETUP.md`). 코드 변경 시 NAS 에서
-  `git pull && docker compose up -d --build`
+- 프록시: 시놀로지 NAS Docker (`SYNOLOGY_SETUP.md`). NAS 폴더는 git 클론이 아니고 SSH 는 꺼져 있음.
+  코드 변경 시 `proxy.py`·`coordinates.py`·`Dockerfile`·`docker-compose.yml` 을 NAS 공유 폴더 `docker/mjmap-proxy` 에 복사
+  (`.env` 는 건드리지 않음) → Container Manager 프로젝트 `mjmap-proxy` 중지 → 작업 → 빌드.
+  빌드 로그에 `Step 1/10 …` 이 없으면 예전 이미지를 재사용한 것 (`pull_policy: build` 가 이를 막음)
 - `.env` 는 절대 커밋하지 않음 (`.env.example` 만 공개)
 
 ## 반복 작업
