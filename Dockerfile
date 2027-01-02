@@ -19,7 +19,7 @@ RUN groupadd -r mjmap && useradd -r -g mjmap mjmap
 WORKDIR /app
 
 # 소스 복사
-COPY proxy.py /app/proxy.py
+COPY proxy.py coordinates.py /app/
 
 # 권한
 RUN chown -R mjmap:mjmap /app

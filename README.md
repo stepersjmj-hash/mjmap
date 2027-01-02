@@ -311,6 +311,7 @@ mjmap/
 | `/api/gas/*` 500 | `.env` 의 `OPINET_API_KEY` 미설정 또는 빈값 |
 | `/api/gg/*` 500 | `.env` 의 `GG_API_KEY` 미설정 또는 빈값 |
 | 주유소 데이터 0개 | 해외 IP 환경에서 프록시 실행 (Opinet 차단). 한국 IP(NAS 등)에서 실행 필요 |
+| 지역화폐·푸드트럭·특화거리만 계속 "불러오는 중" | 경기도 API(`openapi.gg.go.kr`) 무응답 — 프록시가 60초 뒤 포기함. 주유소 등 다른 카테고리는 그동안에도 정상 동작 |
 | CORS 에러 | `ALLOWED_ORIGINS` 환경변수에 현재 Origin 추가 |
 | 푸드트럭 0개 | 시군 필터 너무 좁거나 영업 중 필터(`BSN_STATE_NM`) 매칭 실패. 콘솔 응답 확인 |
 | 블루리본 0개 / "scripts/geocode_bluer.py 실행 필요" 토스트 | `js/bluer/data.json` 미생성 — 위 "블루리본 데이터 갱신" 절차 실행 |

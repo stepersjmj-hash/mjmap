@@ -23,7 +23,7 @@ import re
 import json
 import math
 import xml.etree.ElementTree as ET
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote, quote, urlsplit, urlunsplit
 from urllib.request import urlopen, Request, HTTPRedirectHandler, build_opener
 from urllib.error import HTTPError, URLError
@@ -587,7 +587,8 @@ def main():
 
     # Render / Heroku 등 PaaS 는 PORT 환경변수로 포트를 지정함. 없으면 로컬용 8080.
     port = int(os.environ.get('PORT', 8080))
-    server = HTTPServer(('0.0.0.0', port), ProxyHandler)
+    # 요청마다 스레드로 처리 — 응답 없는 upstream 하나가 다른 요청(주유소·헬스체크)을 막지 않게
+    server = ThreadingHTTPServer(('0.0.0.0', port), ProxyHandler)
     print(f"🚀 CORS 프록시 서버가 포트 {port} 에서 실행 중입니다. (0.0.0.0:{port})")
     print(f"   헬스체크:  /  또는  /health")
     print(f"   레거시:    /proxy?url=<target>")
